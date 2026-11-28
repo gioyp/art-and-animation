@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Dibujo - ART WEB</title>
+<style>
+body{background:#ffe4f1;text-align:center;font-family:Arial;padding:20px}
+h1{color:#ff2d78}
+canvas{background:white;border:3px solid #ff2d78;border-radius:15px;cursor:crosshair;touch-action:none;box-shadow:5px 5px 0 #ff9ff3}
+button{padding:10px 16px;border-radius:20px;border:2px solid black;font-weight:bold;cursor:pointer;background:white;margin:5px}
+button:hover{background:#ff9ff3}
+.colores{display:flex;gap:10px;justify-content:center;margin:10px}
+.color{width:35px;height:35px;border-radius:50%;border:3px solid black;cursor:pointer}
+</style>
+</head>
+<body>
+<a href="/"><button>← Volver al Menú</button></a>
+<h1>🎨 DIBUJO LIBRE</h1>
+<p>¡Dibuja lo que quieras!</p>
+
+<canvas id="lienzoDibujo" width="600" height="400"></canvas>
+<br><br>
+
+<div class="colores">
+  <div class="color" style="background:black" onclick="cambiarColor('black')"></div>
+  <div class="color" style="background:red" onclick="cambiarColor('red')"></div>
+  <div class="color" style="background:blue" onclick="cambiarColor('blue')"></div>
+  <div class="color" style="background:green" onclick="cambiarColor('green')"></div>
+  <div class="color" style="background:yellow" onclick="cambiarColor('yellow')"></div>
+  <div class="color" style="background:#ff2d78" onclick="cambiarColor('#ff2d78')"></div>
+  <div class="color" style="background:purple" onclick="cambiarColor('purple')"></div>
+</div>
+
+<input type="color" id="colorDibujo" value="#000000" style="width:60px;height:40px">
+<label>Grosor:</label>
+<input type="range" id="grosorDibujo" min="1" max="20" value="5">
+<br>
+<button onclick="cambiarColor('white')">🧽 Borrador</button>
+<button onclick="limpiarDibujo()">🗑️ Limpiar Todo</button>
+<button onclick="guardarDibujo()" style="background:#ff2d78;color:white">💾 Guardar Dibujo</button>
+
+<script>
+const canvas=document.getElementById('lienzoDibujo');
+const ctx=canvas.getContext('2d');
+let dibujando=false, miColor='black';
+
+function cambiarColor(c){ miColor=c; document.getElementById('colorDibujo').value = c==='white' ? '#ffffff' : c; }
+function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('mousedown',e=>{dibujando=true;let p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y)});
+canvas.addEventListener('mouseup',()=>{dibujando=false;ctx.beginPath()});
+canvas.addEventListener('mouseleave',()=>{dibujando=false;ctx.beginPath()});
+canvas.addEventListener('mousemove',e=>{
+  if(!dibujando) return;
+  let p=pos(e);
+  ctx.lineWidth=document.getElementById('grosorDibujo').value;
+  ctx.lineCap='round';
+  ctx.strokeStyle=document.getElementById('colorDibujo').value;
+  ctx.lineTo(p.x,p.y);ctx.stroke();ctx.beginPath();ctx.moveTo(p.x,p.y);
+});
+function limpiarDibujo(){ctx.clearRect(0,0,canvas.width,canvas.height)}
+function guardarDibujo(){
+  let link=document.createElement('a');
+  link.download='mi-dibujo.png';
+  link.href=canvas.toDataURL();
+  link.click();
+  alert("¡Guardado!");
+}
+</script>
+</body>
+</html>

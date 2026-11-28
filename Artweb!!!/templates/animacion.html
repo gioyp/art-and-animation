@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Animacion Flipaclip Pro</title>
+<style>
+body{background:#1e1e1e;color:white;text-align:center;font-family:Arial;margin:0;padding:10px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:5px 10px}
+.btn-volver{background:white;color:black;padding:10px 18px;border-radius:20px;text-decoration:none;font-weight:bold;border:2px solid black}
+.contenedor{position:relative;width:600px;height:350px;background:white;margin:10px auto;border-radius:8px;overflow:hidden;border:3px solid #ff2d78}
+canvas{position:absolute;left:0;top:0;width:600px;height:350px}
+#lienzo{cursor:crosshair;z-index:2}
+#lienzoCebolla{z-index:1}
+.panel-fps{position:fixed;top:70px;right:15px;background:#2b2b2b;border:2px solid #ff2d78;border-radius:15px;padding:10px;z-index:100}
+#textoFPS{font-size:20px;font-weight:bold;color:#00ffcc}
+.colores{display:flex;gap:8px;justify-content:center;align-items:center;margin:10px;flex-wrap:wrap}
+.color{width:32px;height:32px;border-radius:50%;border:3px solid white;cursor:pointer}
+.color.activo{border-color:#ff2d78;transform:scale(1.2)}
+.timeline{background:#2b2b2b;padding:12px;display:flex;gap:10px;overflow-x:auto;margin-top:10px;min-height:90px}
+.cuadro-frame{width:90px;flex-shrink:0;background:white;border-radius:12px;overflow:hidden;border:3px solid transparent;position:relative;cursor:grab}
+.cuadro-frame img{width:90px;height:60px;object-fit:cover;display:block;pointer-events:none}
+.cuadro-frame.activo{border-color:#ff2d78;box-shadow:0 0 12px #ff2d78}
+.cuadro-frame .num{position:absolute;top:2px;left:5px;background:#ff2d78;color:white;font-weight:bold;font-size:13px;border-radius:8px;padding:2px 6px;z-index:3}
+button{padding:8px 14px;border-radius:20px;border:2px solid black;font-weight:bold;cursor:pointer}
+#menuClickDerecho{position:fixed;display:none;background:#2b2b2b;border:2px solid #ff2d78;border-radius:12px;padding:6px;z-index:9999;min-width:140px;text-align:left}
+#menuClickDerecho button{display:block;width:100%;margin:3px 0;text-align:left;background:#3a3a3a;color:white;border:1px solid #555}
+</style>
+</head>
+<body>
+<div class="top">
+<a href="/" class="btn-volver">✕ VOLVER</a>
+<h2 style="color:#ff9ff3;margin:0">🎬 FLIPACLIP PRO</h2>
+<div style="width:120px"></div>
+</div>
+
+<div class="panel-fps"><b style="color:#ff2d78">⚡ FPS</b><br><div id="textoFPS">8 FPS</div><input type="range" min="1" max="24" value="8" oninput="cambiarFPS(this.value)"></div>
+
+<p id="info">Frame 1 - ¡Dibuja!</p>
+
+<div class="contenedor">
+<canvas id="lienzoCebolla" width="600" height="350"></canvas>
+<canvas id="lienzo" width="600" height="350"></canvas>
+</div>
+
+<!-- AQUI ESTA TU BARRA COMO EN DIBUJO - CON BORRADOR Y TAMAÑO -->
+<div class="colores">
+  <div class="color" style="background:black" onclick="cambiarColor('black',this)"></div>
+  <div class="color" style="background:red" onclick="cambiarColor('red',this)"></div>
+  <div class="color" style="background:blue" onclick="cambiarColor('blue',this)"></div>
+  <div class="color" style="background:green" onclick="cambiarColor('green',this)"></div>
+  <div class="color" style="background:yellow" onclick="cambiarColor('yellow',this)"></div>
+  <div class="color" style="background:#ff2d78" onclick="cambiarColor('#ff2d78',this)"></div>
+  <input type="color" id="colorAnim" value="#000000" style="width:40px;height:35px;cursor:pointer">
+  <span style="margin-left:10px">🖌️ Tamaño:</span>
+  <input type="range" id="grosorAnim" min="1" max="20" value="4" oninput="document.getElementById('numGrosor').innerText=this.value">
+  <b id="numGrosor">4</b>
+  <button onclick="activarBorrador()" id="btnBorrador" style="background:white">🧽 Borrador</button>
+  <button onclick="activarLapiz()" id="btnLapiz" style="background:#ff2d78;color:white">✏️ Lápiz</button>
+  <button onclick="limpiarActual()" style="background:#555;color:white">🗑️ Limpiar</button>
+</div>
+
+<div style="padding:5px">
+<button onclick="reproducir()" style="background:#00ffcc">▶ PLAY</button>
+<label><input type="checkbox" id="checkCebolla" checked onchange="actualizarCebolla()"> 🧅 Cebolla</label>
+</div>
+
+<!-- SOLO QUEDA ESTE + PARA NUEVO FRAME, YA NO HAY BOTON ROSADO -->
+<div class="timeline" id="timeline">
+<div id="tiraFrames" style="display:flex;gap:10px"></div>
+<button onclick="guardarFrame()" title="Nuevo Frame" style="width:80px;height:70px;font-size:35px;background:#3a3a3a;color:white;border:2px dashed #ff9ff3;border-radius:12px;flex-shrink:0">+</button>
+</div>
+<p style="color:#aaa;font-size:13px">🖱️ Izquierdo = Arrastrar para ordenar | Click derecho en hojita = Borrar / Copiar</p>
+
+<div id="menuClickDerecho">
+<b style="color:#ff9ff3;font-size:13px;padding:5px">Frame <span id="menuNum">1</span></b>
+<button onclick="accionMenu('copiar')">📋 Copiar Frame</button>
+<button onclick="accionMenu('borrar')" style="background:#ff2d78">❌ Borrar Frame</button>
+<button onclick="cerrarMenu()" style="background:#111">Cerrar</button>
+</div>
+
+<script>
+const canvas=document.getElementById('lienzo');
+const ctx=canvas.getContext('2d');
+const canvasCebolla=document.getElementById('lienzoCebolla');
+const ctxCebolla=canvasCebolla.getContext('2d');
+let dibujando=false, frames=[], frameActual=0, misFPS=8;
+let frameMenuSeleccionado=0, modoBorrador=false;
+
+function cambiarFPS(v){misFPS=parseInt(v);document.getElementById('textoFPS').innerText=misFPS+" FPS";}
+
+function cambiarColor(c,el){
+  modoBorrador=false;
+  document.getElementById('colorAnim').value=c;
+  document.getElementById('btnBorrador').style.background='white';
+  document.getElementById('btnBorrador').style.color='black';
+  document.getElementById('btnLapiz').style.background='#ff2d78';
+  document.getElementById('btnLapiz').style.color='white';
+  document.querySelectorAll('.color').forEach(d=>d.classList.remove('activo'));
+  if(el) el.classList.add('activo');
+}
+function activarBorrador(){
+  modoBorrador=true;
+  document.getElementById('btnBorrador').style.background='#ff2d78';
+  document.getElementById('btnBorrador').style.color='white';
+  document.getElementById('btnLapiz').style.background='white';
+  document.getElementById('btnLapiz').style.color='black';
+}
+function activarLapiz(){
+  modoBorrador=false;
+  document.getElementById('btnBorrador').style.background='white';
+  document.getElementById('btnBorrador').style.color='black';
+  document.getElementById('btnLapiz').style.background='#ff2d78';
+  document.getElementById('btnLapiz').style.color='white';
+}
+function limpiarActual(){ctx.clearRect(0,0,600,350);}
+
+function getPos(e){
+  const r=canvas.getBoundingClientRect();
+  return{x:(e.clientX-r.left)*(canvas.width/r.width), y:(e.clientY-r.top)*(canvas.height/r.height)};
+}
+canvas.addEventListener('mousedown',e=>{if(e.button!==0) return;dibujando=true;let p=getPos(e);ctx.beginPath();ctx.moveTo(p.x,p.y);});
+window.addEventListener('mouseup',()=>{dibujando=false;ctx.beginPath();});
+canvas.addEventListener('mousemove',e=>{
+  if(!dibujando) return;
+  let p=getPos(e);
+  ctx.lineWidth=document.getElementById('grosorAnim').value;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  if(modoBorrador){
+    ctx.globalCompositeOperation='destination-out';
+  } else {
+    ctx.globalCompositeOperation='source-over';
+    ctx.strokeStyle=document.getElementById('colorAnim').value;
+  }
+  ctx.lineTo(p.x,p.y);ctx.stroke();ctx.beginPath();ctx.moveTo(p.x,p.y);
+});
+
+function actualizarCebolla(){
+  ctxCebolla.clearRect(0,0,600,350);
+  if(!document.getElementById('checkCebolla').checked) return;
+  if(frameActual>0 && frames[frameActual-1]){
+    let img=new Image();img.src=frames[frameActual-1];
+    img.onload=()=>{ctxCebolla.globalAlpha=0.35;ctxCebolla.drawImage(img,0,0);ctxCebolla.globalAlpha=1;}
+  }
+}
+function guardarFrame(){
+  // Restaurar modo normal antes de guardar
+  ctx.globalCompositeOperation='source-over';
+  frames[frameActual]=canvas.toDataURL();
+  frameActual=frames.length;
+  ctx.clearRect(0,0,600,350);
+  renderTimeline();actualizarCebolla();
+  document.getElementById('info').innerText="Frame "+(frameActual+1)+" - ¡Dibuja!";
+}
+function renderTimeline(){
+  let tira=document.getElementById('tiraFrames');
+  tira.innerHTML='';
+  frames.forEach((f,i)=>{
+    let div=document.createElement('div');
+    div.className='cuadro-frame'+(i===frameActual?' activo':'');
+    div.draggable=true;
+    div.dataset.index=i;
+    div.innerHTML=`<div class="num">${i+1}</div><img src="${f}">`;
+    div.addEventListener('click',()=>{
+      frameActual=i;
+      let img=new Image();img.src=frames[i];
+      img.onload=()=>{ctx.clearRect(0,0,600,350);ctx.drawImage(img,0,0);renderTimeline();actualizarCebolla();}
+    });
+    div.addEventListener('contextmenu',e=>{
+      e.preventDefault();
+      frameMenuSeleccionado=i;
+      document.getElementById('menuNum').innerText=i+1;
+      let menu=document.getElementById('menuClickDerecho');
+      menu.style.display='block';
+      menu.style.left=e.clientX+'px';
+      menu.style.top=e.clientY+'px';
+    });
+    div.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain', i);});
+    div.addEventListener('dragover',e=>{e.preventDefault();});
+    div.addEventListener('drop',e=>{
+      e.preventDefault();
+      let origen=parseInt(e.dataTransfer.getData('text/plain'));
+      let destino=i;
+      if(origen===destino) return;
+      let movido=frames.splice(origen,1)[0];
+      frames.splice(destino,0,movido);
+      frameActual=destino;
+      renderTimeline();actualizarCebolla();
+    });
+    tira.appendChild(div);
+  });
+}
+function accionMenu(accion){
+  let i=frameMenuSeleccionado;
+  if(accion==='borrar'){
+    if(confirm("¿Borrar Frame "+(i+1)+"?")){frames.splice(i,1); if(frameActual>=frames.length) frameActual=frames.length; ctx.clearRect(0,0,600,350);}
+  }
+  if(accion==='copiar'){frames.splice(i+1,0,frames[i]);}
+  cerrarMenu(); renderTimeline(); actualizarCebolla();
+}
+function cerrarMenu(){document.getElementById('menuClickDerecho').style.display='none';}
+document.addEventListener('click',e=>{if(!e.target.closest('#menuClickDerecho') && !e.target.closest('.cuadro-frame')) cerrarMenu();});
+let intervalo=null;
+function reproducir(){
+  if(frames.length<2){alert("Guarda 2 frames con el + de abajo!");return}
+  let lista=[...frames];let i=0;clearInterval(intervalo);
+  let vel=1000/misFPS;
+  ctxCebolla.clearRect(0,0,600,350);
+  intervalo=setInterval(()=>{
+    let img=new Image();img.src=lista[i%lista.length];
+    img.onload=()=>{ctx.clearRect(0,0,600,350);ctx.drawImage(img,0,0)};
+    i++; if(i>=lista.length*2){clearInterval(intervalo);actualizarCebolla();}
+  },vel);
+}
+renderTimeline();
+</script>
+</body>
+</html>
